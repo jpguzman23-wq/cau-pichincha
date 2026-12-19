@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tablero Operativo — CAU Pichincha</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            institutional: {
+              950: '#0a192f',
+              900: '#0f294a',
+              800: '#163b69',
+              700: '#1e4e8c',
+              600: '#2563eb',
+              100: '#dbeafe',
+              50: '#eff6ff',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-canvas: #f1f5f9;
+      --bg-card: #ffffff;
+      --border-subtle: #e2e8f0;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Modo TV / Monitor de alto contraste */
+    body.tv-mode {
+      --bg-canvas: #071120;
+      --bg-card: #0f2038;
+      --border-subtle: #1e3a5f;
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+    }
+
+    body.tv-mode .surface-card {
+      background-color: var(--bg-card);
+      border-color: var(--border-subtle);
+      color: var(--text-primary);
+    }
+
+    body.tv-mode .surface-muted {
+      background-color: #152b4a;
+      border-color: #264875;
+      color: #e2e8f0;
+    }
+
+    body.tv-mode .text-muted-dyn {
+      color: #94a3b8;
+    }
+
+    body.tv-mode input,
+    body.tv-mode select,
+    body.tv-mode textarea {
+      background-color: #0b192c;
+      border-color: #2d4f7c;
+      color: #f8fafc;
+    }
+
+    .module-card {
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+
+    .module-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px -8px rgba(15, 41, 74, 0.14);
+    }
+
+    /* Animación sutil para indicador en almuerzo */
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+    .lunch-now-pulse {
+      animation: pulseSoft 2s infinite;
+    }
+
+    /* Scrollbar limpio */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-blue-600 selection:text-white">
+  <!-- Contenedor principal -->
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Encabezado institucional -->
+    <header class="bg-institutional-900 text-white border-b border-institutional-800 sticky top-0 z-30 shadow-md">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+        <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+          <!-- Identidad CAU -->
+          <div class="flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-institutional-700 border border-blue-400/30 flex items-center justify-center shrink-0 shadow-inner">
+              <svg class="w-6 h-6 text-blue-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+              </svg>
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-lg sm:text-xl font-bold tracking-tight">CAU Pichincha</h1>
+                <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30">
+                  Quito · Ecuador
+                </span>
+                <span id="clockBadge" class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-slate-950/60 text-emerald-300 border border-slate-700">
+                  --:--:--
+                </span>
+              </div>
+              <p class="text-xs text-slate-300">
+                Centro de Atención Universal · Control de Módulos, Almuerzos y Cierre Diario
+              </p>
+            </div>
+          </div>
+
+          <!-- Acciones operativas -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnTvMode" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-institutional-800 hover:bg-institutional-700 border border-blue-400/30 transition cursor-pointer" title="Alternar vista TV / Monitor">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+              <span id="tvModeLabel">Modo TV</span>
+            </button>
+
+            <button id="btnResetChecklist" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 border border-amber-400/40 transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+              Reiniciar Checklist Diario
+            </button>
+
+            <button id="btnExportJson" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 transition cursor-pointer">
+              JSON
+            </button>
+
+            <button id="btnExportCsv" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer">
+              Exportar CSV
+            </button>
+
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-institutional-700 hover:bg-institutional-600 text-white border border-blue-400/30 transition cursor-pointer">
+              <span>Importar JSON</span>
+              <input id="inputImportJson" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+
+            <button id="btnResetAll" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-rose-950/70 hover:bg-rose-900 text-rose-200 border border-rose-700/50 transition cursor-pointer" title="Restaurar valores de fábrica">
+              Restaurar
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Banner de notificaciones no intrusivas -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+    <!-- Contenido principal -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+      <!-- KPIs en tiempo real -->
+      <section aria-label="Indicadores en tiempo real" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div class="surface-card bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-muted-dyn">Activos</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          </div>
+          <p id="kpiActive" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+          <p class="text-[11px] text-slate-500 text-muted-dyn mt-0.5">de 16 módulos</p>
+        </div>
+
+        <div class="surface-card bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-muted-dyn">Inactivos</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+          </div>
+          <p id="kpiInactive" class="text-2xl font-bold text-rose-600 mt-1">0</p>
+          <p class="text-[11px] text-slate-500 text-muted-dyn mt-0.5">fuera de operación</p>
+        </div>
+
+        <div class="surface-card bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-muted-dyn">Vacaciones</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+          </div>
+          <p id="kpiVacation" class="text-2xl font-bold text-sky-600 mt-1">0</p>
+          <p class="text-[11px] text-slate-500 text-muted-dyn mt-0.5">ausencia programada</p>
+        </div>
+
+        <div class="surface-card bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-muted-dyn">Permiso</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+          </div>
+          <p id="kpiPermission" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+          <p class="text-[11px] text-slate-500 text-muted-dyn mt-0.5">permiso / médico</p>
+        </div>
+
+        <!-- Progreso Google Drive -->
+        <div class="surface-card bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-muted-dyn">Drive Diario</span>
+            <span id="kpiDrivePct" class="text-xs font-bold text-blue-600">0%</span>
+          </div>
+          <p id="kpiDriveCount" class="text-2xl font-bold text-institutional-900 mt-1">0/16</p>
+          <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mt-1.5">
+            <div id="kpiDriveBar" class="h-full bg-blue-600 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Progreso Taxonomía -->
+        <div class="surface-card bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-muted-dyn">Taxonomía</span>
+            <span id="kpiTaxPct" class="text-xs font-bold text-indigo-600">0%</span>
+          </div>
+          <p id="kpiTaxCount" class="text-2xl font-bold text-institutional-900 mt-1">0/16</p>
+          <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mt-1.5">
+            <div id="kpiTaxBar" class="h-full bg-indigo-600 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Resumen de turnos de almuerzo -->
+      <section aria-label="Turnos de almuerzo" class="surface-card bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-institutional-900">
+              Distribución de Horarios de Almuerzo
+            </h2>
+            <p class="text-xs text-slate-500 text-muted-dyn">
+              Control de carga por franja para prevenir solapamientos en sala. Clic en una franja para filtrar.
+            </p>
+          </div>
+          <div id="lunchOverlapAlert" class="hidden items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-800 text-xs font-semibold">
+            <span>⚠️ Posible saturación en una franja (&ge; 6 módulos)</span>
+          </div>
+        </div>
+        <div id="lunchSlotsSummary" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+      </section>
+
+      <!-- Barra de filtros y búsqueda -->
+      <section aria-label="Filtros y búsqueda" class="surface-card bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <!-- Pestañas de tipo de módulo -->
+          <div class="inline-flex rounded-lg bg-slate-100 p-1 surface-muted self-start" role="tablist">
+            <button data-tab="all" class="tab-btn px-3.5 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer bg-white text-institutional-900 shadow-sm">
+              Todos (16)
+            </button>
+            <button data-tab="attention" class="tab-btn px-3.5 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900">
+              Atención (12)
+            </button>
+            <button data-tab="info" class="tab-btn px-3.5 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900">
+              Información (4)
+            </button>
+          </div>
+
+          <!-- Búsqueda y filtros secundarios -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="relative flex-1 sm:flex-initial min-w-[220px]">
+              <input
+                id="searchInput"
+                type="text"
+                placeholder="Buscar asesor o # módulo..."
+                class="w-full pl-9 pr-3 py-1.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+              </svg>
+            </div>
+
+            <select id="statusFilter" class="px-3 py-1.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="all">Estado: Todos</option>
+              <option value="active">Activo</option>
+              <option value="inactive">Inactivo</option>
+              <option value="vacation">Vacaciones</option>
+              <option value="permission">Permiso</option>
+            </select>
+
+            <select id="checklistFilter" class="px-3 py-1.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="all">Checklist: Todos</option>
+              <option value="pending_both">Pendiente Drive y Taxonomía</option>
+              <option value="pending_drive">Falta Google Drive</option>
+              <option value="pending_taxonomy">Falta Taxonomía</option>
+              <option value="completed_both">Completados (Ambos)</option>
+            </select>
+
+            <button id="btnClearFilters" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 hover:bg-slate-100 transition cursor-pointer">
+              Limpiar
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Grilla de Módulos de Atención -->
+      <section id="sectionAttention" class="space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-6 rounded-full bg-institutional-700"></span>
+            <h2 class="text-base sm:text-lg font-bold tracking-tight">Módulos de Atención</h2>
+            <span id="countAttentionVisible" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">12</span>
+          </div>
+          <p class="text-xs text-slate-500 text-muted-dyn hidden sm:block">
+            Tip: Haz clic en el número del módulo para editarlo rápido o en "Editar" para ver todos los campos.
+          </p>
+        </div>
+        <div id="gridAttention" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+      </section>
+
+      <!-- Grilla de Módulos de Información -->
+      <section id="sectionInfo" class="space-y-3 pt-2">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-6 rounded-full bg-sky-600"></span>
+            <h2 class="text-base sm:text-lg font-bold tracking-tight">Módulos de Información</h2>
+            <span id="countInfoVisible" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">4</span>
+          </div>
+        </div>
+        <div id="gridInfo" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+      </section>
+
+      <!-- Estado vacío si no hay coincidencias -->
+      <div id="emptyState" class="hidden surface-card bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center">
+        <p class="text-base font-semibold">No se encontraron módulos con los filtros actuales</p>
+        <p class="text-sm text-slate-500 text-muted-dyn mt-1">Ajusta la búsqueda, pestaña o estado para visualizar los módulos.</p>
+      </div>
+    </main>
+
+    <!-- Footer institucional -->
+    <footer class="border-t border-slate-200/80 py-4 px-6 text-center text-xs text-slate-500 text-muted-dyn">
+      CAU Pichincha · Guardado automático en navegador (localStorage) · Sin conexión externa requerida para datos.
+    </footer>
+  </div>
+
+  <!-- Modal de Edición Completa del Módulo -->
+  <div id="editModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="surface-card bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
+      <div class="bg-institutional-900 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h3 id="modalTitle" class="text-base font-bold">Editar Módulo</h3>
+          <p id="modalSubtitle" class="text-xs text-blue-200">Actualiza número, asesor, almuerzo, estado y entrega diaria</p>
+        </div>
+        <button id="btnCloseModal" type="button" class="p-1.5 rounded-lg hover:bg-white/10 transition cursor-pointer" aria-label="Cerrar modal">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <form id="editForm" class="p-5 space-y-4">
+        <input type="hidden" id="editModuleId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="editModuleNumber" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 text-muted-dyn mb-1">
+              Número / Etiqueta de Módulo
+            </label>
+            <input id="editModuleNumber" type="text" required class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <p id="editNumberError" class="hidden text-xs text-rose-600 font-medium mt-1"></p>
+          </div>
+
+          <div>
+            <label for="editStatus" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 text-muted-dyn mb-1">
+              Estado del Módulo / Asesor
+            </label>
+            <select id="editStatus" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="active">Activo</option>
+              <option value="inactive">Inactivo</option>
+              <option value="vacation">Vacaciones</option>
+              <option value="permission">Permiso</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="editAdvisorName" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 text-muted-dyn mb-1">
+            Nombre del Asesor
+          </label>
+          <input id="editAdvisorName" type="text" placeholder="Ej. María Fernanda López" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="editLunchSlot" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 text-muted-dyn mb-1">
+              Horario de Almuerzo
+            </label>
+            <select id="editLunchSlot" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="12:00 - 13:00">12:00 - 13:00</option>
+              <option value="12:30 - 13:30">12:30 - 13:30</option>
+              <option value="13:00 - 14:00">13:00 - 14:00</option>
+              <option value="13:30 - 14:30">13:30 - 14:30</option>
+              <option value="14:00 - 15:00">14:00 - 15:00</option>
+              <option value="Sin asignar">Sin asignar</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="editDriveTime" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 text-muted-dyn mb-1">
+              Hora Entrega Drive (opcional)
+            </label>
+            <input id="editDriveTime" type="time" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <div class="surface-muted bg-slate-50 rounded-xl border border-slate-200 p-3.5 space-y-2.5">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-700 text-muted-dyn">Checklist Diario</p>
+          <label class="flex items-center gap-2.5 text-sm cursor-pointer">
+            <input id="editDriveDone" type="checkbox" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500" />
+            <span>Google Drive de entrega de documentos diario</span>
+          </label>
+          <label class="flex items-center gap-2.5 text-sm cursor-pointer">
+            <input id="editTaxonomyDone" type="checkbox" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+            <span>Taxonomía diaria entregada</span>
+          </label>
+        </div>
+
+        <div>
+          <label for="editNotes" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 text-muted-dyn mb-1">
+            Observación / Nota operativa
+          </label>
+          <textarea id="editNotes" rows="2" placeholder="Ej. Cobertura por capacitación, respaldo en ventanilla..." class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-200">
+          <button id="btnCancelModal" type="button" class="px-4 py-2 text-sm font-medium rounded-lg border border-slate-300 hover:bg-slate-100 transition cursor-pointer">
+            Cancelar
+          </button>
+          <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-lg bg-institutional-700 hover:bg-institutional-800 text-white shadow-sm transition cursor-pointer">
+            Guardar Cambios
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Tablero Operativo CAU Pichincha
+     * Arquitectura:
+     * - Estado centralizado en `state` con persistencia automática en localStorage.
+     * - 12 módulos de atención + 4 módulos de información.
+     * - Edición inline del número de módulo con validación de duplicados.
+     * - Modal completo para editar asesor, almuerzo, estado, hora de Drive, checklist y notas.
+     * - KPIs, distribución de almuerzos con detección de saturación y modo TV.
+     */
+    (function () {
+      const STORAGE_KEY = 'cau_pichincha_tablero_v1';
+      const LUNCH_SLOTS = [
+        '12:00 - 13:00',
+        '12:30 - 13:30',
+        '13:00 - 14:00',
+        '13:30 - 14:30',
+        '14:00 - 15:00',
+        'Sin asignar'
+      ];
+
+      const STATUS_META = {
+        active: {
+          label: 'Activo',
+          badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+          dot: 'bg-emerald-500',
+          accent: 'border-t-emerald-500'
+        },
+        inactive: {
+          label: 'Inactivo',
+          badge: 'bg-rose-100 text-rose-800 border-rose-200',
+          dot: 'bg-rose-500',
+          accent: 'border-t-rose-500'
+        },
+        vacation: {
+          label: 'Vacaciones',
+          badge: 'bg-sky-100 text-sky-800 border-sky-200',
+          dot: 'bg-sky-500',
+          accent: 'border-t-sky-500'
+        },
+        permission: {
+          label: 'Permiso',
+          badge: 'bg-amber-100 text-amber-800 border-amber-200',
+          dot: 'bg-amber-500',
+          accent: 'border-t-amber-500'
+        }
+      };
+
+      const DEFAULT_ADVISORS_ATTENTION = [
+        'Andrea Viteri', 'Carlos Guamán', 'Paola Cevallos', 'Diego Narváez',
+        'Sofía Morales', 'Luis Andrade', 'Valeria Tipán', 'Jorge Salazar',
+        'Natalia Paredes', 'Esteban Cárdenas', 'Camila Chicaiza', 'Fernando Jácome'
+      ];
+
+      const DEFAULT_ADVISORS_INFO = [
+        'Marcela Villacís', 'Patricio Molina', 'Katherine Rojas', 'Daniela Quito'
+      ];
+
+      function createDefaultModules() {
+        const modules = [];
+
+        for (let i = 1; i <= 12; i++) {
+          const slot = LUNCH_SLOTS[(i - 1) % 4];
+          modules.push({
+            id: `att-${i}`,
+            type: 'attention',
+            number: `Módulo ${i}`,
+            advisor: DEFAULT_ADVISORS_ATTENTION[i - 1] || '',
+            status: 'active',
+            lunchSlot: slot,
+            driveDone: false,
+            driveTime: '',
+            taxonomyDone: false,
+            notes: ''
+          });
+        }
+
+        for (let i = 1; i <= 4; i++) {
+          const slot = LUNCH_SLOTS[(i - 1) % 4];
+          modules.push({
+            id: `info-${i}`,
+            type: 'info',
+            number: `Info ${i}`,
+            advisor: DEFAULT_ADVISORS_INFO[i - 1] || '',
+            status: 'active',
+            lunchSlot: slot,
+            driveDone: false,
+            driveTime: '',
+            taxonomyDone: false,
+            notes: ''
+          });
+        }
+
+        return modules;
+      }
+
+      let state = {
+        modules: createDefaultModules(),
+        tvMode: false,
+        filters: {
+          tab: 'all',
+          search: '',
+          status: 'all',
+          checklist: 'all',
+          lunchSlot: 'all'
+        }
+      };
+
+      // Referencias DOM
+      const dom = {
+        clockBadge: document.getElementById('clockBadge'),
+        gridAttention: document.getElementById('gridAttention'),
+        gridInfo: document.getElementById('gridInfo'),
+        sectionAttention: document.getElementById('sectionAttention'),
+        sectionInfo: document.getElementById('sectionInfo'),
+        countAttentionVisible: document.getElementById('countAttentionVisible'),
+        countInfoVisible: document.getElementById('countInfoVisible'),
+        emptyState: document.getElementById('emptyState'),
+        lunchSlotsSummary: document.getElementById('lunchSlotsSummary'),
+        lunchOverlapAlert: document.getElementById('lunchOverlapAlert'),
+        kpiActive: document.getElementById('kpiActive'),
+        kpiInactive: document.getElementById('kpiInactive'),
+        kpiVacation: document.getElementById('kpiVacation'),
+        kpiPermission: document.getElementById('kpiPermission'),
+        kpiDriveCount: document.getElementById('kpiDriveCount'),
+        kpiDrivePct: document.getElementById('kpiDrivePct'),
+        kpiDriveBar: document.getElementById('kpiDriveBar'),
+        kpiTaxCount: document.getElementById('kpiTaxCount'),
+        kpiTaxPct: document.getElementById('kpiTaxPct'),
+        kpiTaxBar: document.getElementById('kpiTaxBar'),
+        searchInput: document.getElementById('searchInput'),
+        statusFilter: document.getElementById('statusFilter'),
+        checklistFilter: document.getElementById('checklistFilter'),
+        btnClearFilters: document.getElementById('btnClearFilters'),
+        btnTvMode: document.getElementById('btnTvMode'),
+        tvModeLabel: document.getElementById('tvModeLabel'),
+        btnResetChecklist: document.getElementById('btnResetChecklist'),
+        btnExportJson: document.getElementById('btnExportJson'),
+        btnExportCsv: document.getElementById('btnExportCsv'),
+        inputImportJson: document.getElementById('inputImportJson'),
+        btnResetAll: document.getElementById('btnResetAll'),
+        editModal: document.getElementById('editModal'),
+        editForm: document.getElementById('editForm'),
+        editModuleId: document.getElementById('editModuleId'),
+        editModuleNumber: document.getElementById('editModuleNumber'),
+        editNumberError: document.getElementById('editNumberError'),
+        editStatus: document.getElementById('editStatus'),
+        editAdvisorName: document.getElementById('editAdvisorName'),
+        editLunchSlot: document.getElementById('editLunchSlot'),
+        editDriveTime: document.getElementById('editDriveTime'),
+        editDriveDone: document.getElementById('editDriveDone'),
+        editTaxonomyDone: document.getElementById('editTaxonomyDone'),
+        editNotes: document.getElementById('editNotes'),
+        btnCloseModal: document.getElementById('btnCloseModal'),
+        btnCancelModal: document.getElementById('btnCancelModal'),
+        toastContainer: document.getElementById('toastContainer')
+      };
+
+      function showToast(message, type = 'info') {
+        const colors = {
+          info: 'bg-institutional-900 text-white border-blue-500/40',
+          success: 'bg-emerald-900 text-emerald-50 border-emerald-500/40',
+          warning: 'bg-amber-900 text-amber-50 border-amber-400/40',
+          error: 'bg-rose-900 text-rose-50 border-rose-500/40'
+        };
+        const toast = document.createElement('div');
+        toast.className = `px-4 py-2.5 rounded-xl border shadow-lg text-xs font-medium pointer-events-auto transition-all ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        dom.toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(8px)';
+          setTimeout(() => toast.remove(), 220);
+        }, 2800);
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            modules: state.modules,
+            tvMode: state.tvMode
+          }));
+        } catch (err) {
+          console.error('Error guardando en localStorage:', err);
+          showToast('No se pudo guardar en localStorage', 'error');
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.modules) && parsed.modules.length === 16) {
+            state.modules = parsed.modules;
+          }
+          state.tvMode = Boolean(parsed.tvMode);
+        } catch (err) {
+          console.error('Error cargando localStorage:', err);
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getDuplicateNumbers() {
+        const counts = {};
+        state.modules.forEach((m) => {
+          const key = (m.number || '').trim().toLowerCase();
+          if (!key) return;
+          counts[key] = (counts[key] || 0) + 1;
+        });
+        return new Set(Object.keys(counts).filter((k) => counts[k] > 1));
+      }
+
+      function isNowInLunchSlot(slot) {
+        if (!slot || slot === 'Sin asignar') return false;
+        const match = slot.match(/(\d{2}):(\d{2})\s*-\s*(\d{2}):(\d{2})/);
+        if (!match) return false;
+        const now = new Date();
+        const curMins = now.getHours() * 60 + now.getMinutes();
+        const startMins = parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+        const endMins = parseInt(match[3], 10) * 60 + parseInt(match[4], 10);
+        return curMins >= startMins && curMins < endMins;
+      }
+
+      function updateClock() {
+        const now = new Date();
+        dom.clockBadge.textContent = now.toLocaleTimeString('es-EC', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false
+        });
+      }
+
+      function applyTvMode() {
+        document.body.classList.toggle('tv-mode', state.tvMode);
+        dom.tvModeLabel.textContent = state.tvMode ? 'Salir Modo TV' : 'Modo TV';
+      }
+
+      function renderKPIs() {
+        const total = state.modules.length;
+        const active = state.modules.filter((m) => m.status === 'active').length;
+        const inactive = state.modules.filter((m) => m.status === 'inactive').length;
+        const vacation = state.modules.filter((m) => m.status === 'vacation').length;
+        const permission = state.modules.filter((m) => m.status === 'permission').length;
+
+        const driveDone = state.modules.filter((m) => m.driveDone).length;
+        const taxDone = state.modules.filter((m) => m.taxonomyDone).length;
+
+        const drivePct = Math.round((driveDone / total) * 100);
+        const taxPct = Math.round((taxDone / total) * 100);
+
+        dom.kpiActive.textContent = active;
+        dom.kpiInactive.textContent = inactive;
+        dom.kpiVacation.textContent = vacation;
+        dom.kpiPermission.textContent = permission;
+
+        dom.kpiDriveCount.textContent = `${driveDone}/${total}`;
+        dom.kpiDrivePct.textContent = `${drivePct}%`;
+        dom.kpiDriveBar.style.width = `${drivePct}%`;
+
+        dom.kpiTaxCount.textContent = `${taxDone}/${total}`;
+        dom.kpiTaxPct.textContent = `${taxPct}%`;
+        dom.kpiTaxBar.style.width = `${taxPct}%`;
+      }
+
+      function renderLunchSummary() {
+        const counts = {};
+        LUNCH_SLOTS.forEach((slot) => { counts[slot] = 0; });
+        state.modules.forEach((m) => {
+          const slot = LUNCH_SLOTS.includes(m.lunchSlot) ? m.lunchSlot : 'Sin asignar';
+          counts[slot] = (counts[slot] || 0) + 1;
+        });
+
+        let hasOverlapWarning = false;
+        dom.lunchSlotsSummary.innerHTML = LUNCH_SLOTS.map((slot) => {
+          const count = counts[slot] || 0;
+          const isCurrent = isNowInLunchSlot(slot);
+          const isHeavy = slot !== 'Sin asignar' && count >= 6;
+          if (isHeavy) hasOverlapWarning = true;
+          const isSelected = state.filters.lunchSlot === slot;
+
+          return `
+            <button
+              type="button"
+              data-lunch-slot="${escapeHtml(slot)}"
+              class="text-left p-2.5 rounded-xl border transition cursor-pointer ${
+                isSelected
+                  ? 'border-blue-600 bg-blue-50/90 ring-2 ring-blue-500/30'
+                  : isCurrent
+                    ? 'border-amber-400 bg-amber-50/60'
+                    : 'border-slate-200 surface-muted hover:border-slate-300'
+              }"
+            >
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-bold font-mono ${isCurrent ? 'text-amber-800' : ''}">${escapeHtml(slot)}</span>
+                ${isCurrent ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-white lunch-now-pulse">AHORA</span>' : ''}
+              </div>
+              <div class="flex items-baseline justify-between mt-1">
+                <span class="text-lg font-extrabold ${isHeavy ? 'text-amber-600' : 'text-institutional-800'}">${count}</span>
+                <span class="text-[11px] text-slate-500 text-muted-dyn">${count === 1 ? 'módulo' : 'módulos'}</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        dom.lunchOverlapAlert.classList.toggle('hidden', !hasOverlapWarning);
+        dom.lunchOverlapAlert.classList.toggle('flex', hasOverlapWarning);
+      }
+
+      function matchesFilters(mod) {
+        const f = state.filters;
+        if (f.tab === 'attention' && mod.type !== 'attention') return false;
+        if (f.tab === 'info' && mod.type !== 'info') return false;
+        if (f.status !== 'all' && mod.status !== f.status) return false;
+        if (f.lunchSlot !== 'all' && mod.lunchSlot !== f.lunchSlot) return false;
+
+        if (f.checklist === 'pending_both' && (mod.driveDone || mod.taxonomyDone)) return false;
+        if (f.checklist === 'pending_drive' && mod.driveDone) return false;
+        if (f.checklist === 'pending_taxonomy' && mod.taxonomyDone) return false;
+        if (f.checklist === 'completed_both' && !(mod.driveDone && mod.taxonomyDone)) return false;
+
+        if (f.search.trim() !== '') {
+          const q = f.search.trim().toLowerCase();
+          const numMatch = (mod.number || '').toLowerCase().includes(q);
+          const advMatch = (mod.advisor || '').toLowerCase().includes(q);
+          if (!numMatch && !advMatch) return false;
+        }
+
+        return true;
+      }
+
+      function renderCard(mod, dupSet) {
+        const meta = STATUS_META[mod.status] || STATUS_META.active;
+        const isDup = dupSet.has((mod.number || '').trim().toLowerCase());
+        const nowLunch = isNowInLunchSlot(mod.lunchSlot);
+        const typeLabel = mod.type === 'attention' ? 'Atención' : 'Información';
+
+        return `
+          <article
+            data-id="${escapeHtml(mod.id)}"
+            class="module-card surface-card bg-white rounded-xl border ${isDup ? 'border-rose-500 ring-2 ring-rose-500/30' : 'border-slate-200'} border-t-4 ${meta.accent} p-4 flex flex-col justify-between gap-3 shadow-sm"
+          >
+            <!-- Cabecera: Número editable + Badge estado + Editar -->
+            <div class="space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 surface-muted">
+                      ${typeLabel}
+                    </span>
+                    ${isDup ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">Duplicado</span>' : ''}
+                  </div>
+                  <div class="mt-1 flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      data-inline-number="${escapeHtml(mod.id)}"
+                      value="${escapeHtml(mod.number)}"
+                      aria-label="Número de módulo"
+                      class="w-full text-base font-extrabold tracking-tight bg-transparent border-b border-transparent hover:border-slate-300 focus:border-blue-600 focus:outline-none px-0.5 py-0.5 rounded"
+                      title="Editar número de módulo"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  data-edit-id="${escapeHtml(mod.id)}"
+                  class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-institutional-50 hover:text-institutional-800 hover:border-blue-300 transition cursor-pointer surface-muted"
+                >
+                  Editar
+                </button>
+              </div>
+
+              <!-- Asesor -->
+              <div>
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Asesor</label>
+                <input
+                  type="text"
+                  data-inline-advisor="${escapeHtml(mod.id)}"
+                  value="${escapeHtml(mod.advisor)}"
+                  placeholder="Sin asesor asignado"
+                  class="w-full text-sm font-medium bg-transparent border-b border-transparent hover:border-slate-300 focus:border-blue-600 focus:outline-none px-0.5 py-0.5 rounded"
+                />
+              </div>
+
+              <!-- Estado y Almuerzo -->
+              <div class="grid grid-cols-2 gap-2 pt-0.5">
+                <div>
+                  <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Estado</label>
+                  <select
+                    data-inline-status="${escapeHtml(mod.id)}"
+                    class="w-full text-xs font-semibold rounded-lg border px-2 py-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 ${meta.badge}"
+                  >
+                    <option value="active" ${mod.status === 'active' ? 'selected' : ''}>Activo</option>
+                    <option value="inactive" ${mod.status === 'inactive' ? 'selected' : ''}>Inactivo</option>
+                    <option value="vacation" ${mod.status === 'vacation' ? 'selected' : ''}>Vacaciones</option>
+                    <option value="permission" ${mod.status === 'permission' ? 'selected' : ''}>Permiso</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                    Almuerzo ${nowLunch ? '<span class="text-amber-600 font-bold">· AHORA</span>' : ''}
+                  </label>
+                  <select
+                    data-inline-lunch="${escapeHtml(mod.id)}"
+                    class="w-full text-xs font-mono rounded-lg border ${nowLunch ? 'border-amber-400 bg-amber-50 text-amber-900 font-bold' : 'border-slate-200'} px-2 py-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    ${LUNCH_SLOTS.map((slot) => `<option value="${escapeHtml(slot)}" ${mod.lunchSlot === slot ? 'selected' : ''}>${escapeHtml(slot)}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Checklist Diario -->
+            <div class="surface-muted bg-slate-50 rounded-xl border border-slate-200/90 p-2.5 space-y-2">
+              <label class="flex items-center justify-between gap-2 text-xs cursor-pointer select-none">
+                <span class="flex items-center gap-2 font-medium">
+                  <input
+                    type="checkbox"
+                    data-check-drive="${escapeHtml(mod.id)}"
+                    ${mod.driveDone ? 'checked' : ''}
+                    class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+                  />
+                  <span>Drive documentos</span>
+                </span>
+                <span class="text-[10px] font-mono ${mod.driveDone ? 'text-blue-700 font-bold' : 'text-slate-400'}">
+                  ${mod.driveDone ? (mod.driveTime || 'OK') : 'Pend.'}
+                </span>
+              </label>
+
+              <label class="flex items-center justify-between gap-2 text-xs cursor-pointer select-none">
+                <span class="flex items-center gap-2 font-medium">
+                  <input
+                    type="checkbox"
+                    data-check-taxonomy="${escapeHtml(mod.id)}"
+                    ${mod.taxonomyDone ? 'checked' : ''}
+                    class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                  />
+                  <span>Taxonomía diaria</span>
+                </span>
+                <span class="text-[10px] font-mono ${mod.taxonomyDone ? 'text-indigo-700 font-bold' : 'text-slate-400'}">
+                  ${mod.taxonomyDone ? 'OK' : 'Pend.'}
+                </span>
+              </label>
+            </div>
+
+            ${mod.notes ? `<p class="text-[11px] text-slate-500 text-muted-dyn italic truncate" title="${escapeHtml(mod.notes)}">Nota: ${escapeHtml(mod.notes)}</p>` : ''}
+          </article>
+        `;
+      }
+
+      function renderBoard() {
+        renderKPIs();
+        renderLunchSummary();
+
+        const dupSet = getDuplicateNumbers();
+        const filteredAttention = state.modules.filter((m) => m.type === 'attention' && matchesFilters(m));
+        const filteredInfo = state.modules.filter((m) => m.type === 'info' && matchesFilters(m));
+
+        dom.countAttentionVisible.textContent = filteredAttention.length;
+        dom.countInfoVisible.textContent = filteredInfo.length;
+
+        dom.gridAttention.innerHTML = filteredAttention.map((m) => renderCard(m, dupSet)).join('');
+        dom.gridInfo.innerHTML = filteredInfo.map((m) => renderCard(m, dupSet)).join('');
+
+        dom.sectionAttention.classList.toggle('hidden', state.filters.tab === 'info' || filteredAttention.length === 0);
+        dom.sectionInfo.classList.toggle('hidden', state.filters.tab === 'attention' || filteredInfo.length === 0);
+
+        const totalVisible = filteredAttention.length + filteredInfo.length;
+        dom.emptyState.classList.toggle('hidden', totalVisible > 0);
+
+        bindDynamicCardEvents();
+      }
+
+      function bindDynamicCardEvents() {
+        // Edición rápida de número de módulo
+        document.querySelectorAll('[data-inline-number]').forEach((input) => {
+          input.addEventListener('change', (e) => {
+            const id = e.target.getAttribute('data-inline-number');
+            const mod = state.modules.find((m) => m.id === id);
+            if (!mod) return;
+            const nextVal = e.target.value.trim();
+            if (!nextVal) {
+              showToast('El número de módulo no puede estar vacío', 'warning');
+              e.target.value = mod.number;
+              return;
+            }
+            mod.number = nextVal;
+            saveState();
+            const dupSet = getDuplicateNumbers();
+            if (dupSet.has(nextVal.toLowerCase())) {
+              showToast(`Advertencia: "${nextVal}" está duplicado`, 'warning');
+            } else {
+              showToast(`Módulo actualizado a "${nextVal}"`, 'success');
+            }
+            renderBoard();
+          });
+        });
+
+        // Edición rápida de asesor
+        document.querySelectorAll('[data-inline-advisor]').forEach((input) => {
+          input.addEventListener('change', (e) => {
+            const id = e.target.getAttribute('data-inline-advisor');
+            const mod = state.modules.find((m) => m.id === id);
+            if (!mod) return;
+            mod.advisor = e.target.value.trim();
+            saveState();
+          });
+        });
+
+        // Estado rápido
+        document.querySelectorAll('[data-inline-status]').forEach((select) => {
+          select.addEventListener('change', (e) => {
+            const id = e.target.getAttribute('data-inline-status');
+            const mod = state.modules.find((m) => m.id === id);
+            if (!mod) return;
+            mod.status = e.target.value;
+            saveState();
+            renderBoard();
+          });
+        });
+
+        // Almuerzo rápido
+        document.querySelectorAll('[data-inline-lunch]').forEach((select) => {
+          select.addEventListener('change', (e) => {
+            const id = e.target.getAttribute('data-inline-lunch');
+            const mod = state.modules.find((m) => m.id === id);
+            if (!mod) return;
+            mod.lunchSlot = e.target.value;
+            saveState();
+            renderBoard();
+          });
+        });
+
+        // Checklist Drive
+        document.querySelectorAll('[data-check-drive]').forEach((cb) => {
+          cb.addEventListener('change', (e) => {
+            const id = e.target.getAttribute('data-check-drive');
+            const mod = state.modules.find((m) => m.id === id);
+            if (!mod) return;
+            mod.driveDone = e.target.checked;
+            if (mod.driveDone && !mod.driveTime) {
+              const now = new Date();
+              mod.driveTime = now.toTimeString().slice(0, 5);
+            }
+            if (!mod.driveDone) {
+              mod.driveTime = '';
+            }
+            saveState();
+            renderBoard();
+          });
+        });
+
+        // Checklist Taxonomía
+        document.querySelectorAll('[data-check-taxonomy]').forEach((cb) => {
+          cb.addEventListener('change', (e) => {
+            const id = e.target.getAttribute('data-check-taxonomy');
+            const mod = state.modules.find((m) => m.id === id);
+            if (!mod) return;
+            mod.taxonomyDone = e.target.checked;
+            saveState();
+            renderBoard();
+          });
+        });
+
+        // Abrir modal de edición completa
+        document.querySelectorAll('[data-edit-id]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-edit-id');
+            openEditModal(id);
+          });
+        });
+      }
+
+      function openEditModal(id) {
+        const mod = state.modules.find((m) => m.id === id);
+        if (!mod) return;
+
+        dom.editModuleId.value = mod.id;
+        dom.editModuleNumber.value = mod.number;
+        dom.editStatus.value = mod.status;
+        dom.editAdvisorName.value = mod.advisor || '';
+        dom.editLunchSlot.value = LUNCH_SLOTS.includes(mod.lunchSlot) ? mod.lunchSlot : 'Sin asignar';
+        dom.editDriveTime.value = mod.driveTime || '';
+        dom.editDriveDone.checked = Boolean(mod.driveDone);
+        dom.editTaxonomyDone.checked = Boolean(mod.taxonomyDone);
+        dom.editNotes.value = mod.notes || '';
+        dom.editNumberError.classList.add('hidden');
+        dom.editNumberError.textContent = '';
+
+        dom.editModal.classList.remove('hidden');
+        dom.editModal.classList.add('flex');
+        dom.editModuleNumber.focus();
+      }
+
+      function closeEditModal() {
+        dom.editModal.classList.add('hidden');
+        dom.editModal.classList.remove('flex');
+      }
+
+      function exportJSON() {
+        const payload = {
+          institution: 'CAU Pichincha - Quito, Ecuador',
+          exportedAt: new Date().toISOString(),
+          modules: state.modules
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `cau-pichincha-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Respaldo JSON exportado', 'success');
+      }
+
+      function exportCSV() {
+        const headers = [
+          'Tipo', 'Modulo', 'Asesor', 'Estado', 'Almuerzo',
+          'Drive_Diario', 'Hora_Drive', 'Taxonomia_Diaria', 'Notas'
+        ];
+        const rows = state.modules.map((m) => [
+          m.type === 'attention' ? 'Atencion' : 'Informacion',
+          m.number,
+          m.advisor || '',
+          STATUS_META[m.status]?.label || m.status,
+          m.lunchSlot || '',
+          m.driveDone ? 'SI' : 'NO',
+          m.driveTime || '',
+          m.taxonomyDone ? 'SI' : 'NO',
+          (m.notes || '').replace(/\r?\n/g, ' ')
+        ]);
+
+        const csvContent = [headers, ...rows]
+          .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+          .join('\n');
+
+        const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `cau-pichincha-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Reporte CSV exportado', 'success');
+      }
+
+      function bindStaticEvents() {
+        // Pestañas
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const tab = btn.getAttribute('data-tab');
+            state.filters.tab = tab;
+            document.querySelectorAll('.tab-btn').forEach((b) => {
+              const active = b.getAttribute('data-tab') === tab;
+              b.className = active
+                ? 'tab-btn px-3.5 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer bg-white text-institutional-900 shadow-sm'
+                : 'tab-btn px-3.5 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900';
+            });
+            renderBoard();
+          });
+        });
+
+        // Filtro por franja de almuerzo al hacer clic
+        dom.lunchSlotsSummary.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-lunch-slot]');
+          if (!btn) return;
+          const slot = btn.getAttribute('data-lunch-slot');
+          state.filters.lunchSlot = state.filters.lunchSlot === slot ? 'all' : slot;
+          renderBoard();
+        });
+
+        dom.searchInput.addEventListener('input', (e) => {
+          state.filters.search = e.target.value;
+          renderBoard();
+        });
+
+        dom.statusFilter.addEventListener('change', (e) => {
+          state.filters.status = e.target.value;
+          renderBoard();
+        });
+
+        dom.checklistFilter.addEventListener('change', (e) => {
+          state.filters.checklist = e.target.value;
+          renderBoard();
+        });
+
+        dom.btnClearFilters.addEventListener('click', () => {
+          state.filters.search = '';
+          state.filters.status = 'all';
+          state.filters.checklist = 'all';
+          state.filters.lunchSlot = 'all';
+          dom.searchInput.value = '';
+          dom.statusFilter.value = 'all';
+          dom.checklistFilter.value = 'all';
+          renderBoard();
+          showToast('Filtros limpiados', 'info');
+        });
+
+        dom.btnTvMode.addEventListener('click', () => {
+          state.tvMode = !state.tvMode;
+          applyTvMode();
+          saveState();
+        });
+
+        dom.btnResetChecklist.addEventListener('click', () => {
+          state.modules.forEach((m) => {
+            m.driveDone = false;
+            m.driveTime = '';
+            m.taxonomyDone = false;
+          });
+          saveState();
+          renderBoard();
+          showToast('Checklist diario reiniciado (asesores y módulos intactos)', 'success');
+        });
+
+        dom.btnExportJson.addEventListener('click', exportJSON);
+        dom.btnExportCsv.addEventListener('click', exportCSV);
+
+        dom.inputImportJson.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(String(reader.result || ''));
+              const list = Array.isArray(parsed) ? parsed : parsed.modules;
+              if (!Array.isArray(list) || list.length !== 16) {
+                showToast('El JSON debe contener exactamente 16 módulos', 'error');
+                return;
+              }
+              state.modules = list;
+              saveState();
+              renderBoard();
+              showToast('Datos importados correctamente', 'success');
+            } catch (err) {
+              showToast('Archivo JSON inválido', 'error');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        dom.btnResetAll.addEventListener('click', () => {
+          state.modules = createDefaultModules();
+          saveState();
+          renderBoard();
+          showToast('Tablero restaurado a valores por defecto', 'warning');
+        });
+
+        // Modal eventos
+        dom.btnCloseModal.addEventListener('click', closeEditModal);
+        dom.btnCancelModal.addEventListener('click', closeEditModal);
+        dom.editModal.addEventListener('click', (e) => {
+          if (e.target === dom.editModal) closeEditModal();
+        });
+
+        dom.editForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = dom.editModuleId.value;
+          const mod = state.modules.find((m) => m.id === id);
+          if (!mod) return;
+
+          const newNumber = dom.editModuleNumber.value.trim();
+          if (!newNumber) {
+            dom.editNumberError.textContent = 'Ingresa un número o etiqueta válida.';
+            dom.editNumberError.classList.remove('hidden');
+            return;
+          }
+
+          const duplicate = state.modules.some(
+            (m) => m.id !== id && (m.number || '').trim().toLowerCase() === newNumber.toLowerCase()
+          );
+          if (duplicate) {
+            dom.editNumberError.textContent = `Ya existe otro módulo con "${newNumber}". Se guardará con advertencia.`;
+            dom.editNumberError.classList.remove('hidden');
+          }
+
+          mod.number = newNumber;
+          mod.status = dom.editStatus.value;
+          mod.advisor = dom.editAdvisorName.value.trim();
+          mod.lunchSlot = dom.editLunchSlot.value;
+          mod.driveTime = dom.editDriveTime.value;
+          mod.driveDone = dom.editDriveDone.checked;
+          mod.taxonomyDone = dom.editTaxonomyDone.checked;
+          mod.notes = dom.editNotes.value.trim();
+
+          saveState();
+          renderBoard();
+          closeEditModal();
+          showToast(`Guardado: ${mod.number}`, 'success');
+        });
+      }
+
+      // Inicialización
+      loadState();
+      applyTvMode();
+      bindStaticEvents();
+      updateClock();
+      setInterval(() => {
+        updateClock();
+        renderLunchSummary();
+      }, 1000);
+      renderBoard();
+    })();
+  </script>
+</body>
+</html>
